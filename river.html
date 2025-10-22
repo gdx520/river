@@ -1,0 +1,1180 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+    <meta charset="UTF-8">
+    <title>River 和 RiverPts 计算器</title>
+    <!-- Tailwind CSS v3 -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Font Awesome -->
+    <link href="https://cdn.jsdelivr.net/npm/font-awesome@4.7.0/css/font-awesome.min.css" rel="stylesheet">
+    <!-- Chart.js -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.8/dist/chart.umd.min.js"></script>
+    <!-- 统一的 Tailwind 配置 -->
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        primary: '#0a192f',      // 墨黑
+                        secondary: '#172a46',    // 深蓝
+                        accent: '#d4af37',       // 暖金
+                        highlight: '#64ffda',    // 亮青色（用于强调和交互元素）
+                        'accent-light': '#f0e68c', // 浅金色
+                        'primary-light': '#112240', // 浅墨黑
+                    },
+                    fontFamily: {
+                        sans: ['Inter', 'system-ui', 'sans-serif'],
+                    },
+                    boxShadow: {
+                        'glow': '0 0 15px rgba(212, 175, 55, 0.5)',
+                        'glow-lg': '0 0 25px rgba(212, 175, 55, 0.7)',
+                        'glow-cyan': '0 0 15px rgba(100, 255, 218, 0.5)',
+                    },
+                    backgroundImage: {
+                        'gradient-radial': 'radial-gradient(var(--tw-gradient-stops))',
+                    }
+                }
+            }
+        }
+    </script>
+    <style type="text/tailwindcss">
+        @layer utilities {
+            .text-shadow {
+                text-shadow: 0 0 10px rgba(212, 175, 55, 0.5);
+            }
+            .text-shadow-lg {
+                text-shadow: 0 0 15px rgba(212, 175, 55, 0.7);
+            }
+            .border-glow {
+                box-shadow: 0 0 5px rgba(212, 175, 55, 0.5);
+            }
+            .border-glow-cyan {
+                box-shadow: 0 0 5px rgba(100, 255, 218, 0.5);
+            }
+            .bg-gradient-sci-fi {
+                background: linear-gradient(135deg, #0a192f 0%, #172a46 50%, #0a192f 100%);
+            }
+            .bg-gradient-card {
+                background: linear-gradient(135deg, rgba(23, 42, 70, 0.8) 0%, rgba(10, 25, 47, 0.8) 100%);
+                backdrop-filter: blur(10px);
+            }
+            .animate-pulse-slow {
+                animation: pulse 3s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+            }
+            .animate-float {
+                animation: float 6s ease-in-out infinite;
+            }
+            @keyframes float {
+                0% { transform: translateY(0px); }
+                50% { transform: translateY(-10px); }
+                100% { transform: translateY(0px); }
+            }
+        }
+    </style>
+    <style>
+        body {
+            background-color: #0a192f;
+            background-image: 
+                radial-gradient(circle at 25% 25%, rgba(212, 175, 55, 0.05) 0%, transparent 50%),
+                radial-gradient(circle at 75% 75%, rgba(100, 255, 218, 0.05) 0%, transparent 50%);
+            min-height: 100vh;
+        }
+        
+        .glow-border {
+            position: relative;
+            border: 1px solid rgba(212, 175, 55, 0.3);
+            border-radius: 0.5rem;
+        }
+        
+        .glow-border::before {
+            content: '';
+            position: absolute;
+            top: -2px;
+            left: -2px;
+            right: -2px;
+            bottom: -2px;
+            border-radius: 0.5rem;
+            background: linear-gradient(45deg, rgba(212, 175, 55, 0.3), rgba(100, 255, 218, 0.3));
+            z-index: -1;
+            filter: blur(8px);
+            opacity: 0.7;
+            transition: opacity 0.3s ease;
+        }
+        
+        .glow-border:hover::before {
+            opacity: 1;
+        }
+        
+        .glow-text {
+            color: #d4af37;
+            text-shadow: 0 0 10px rgba(212, 175, 55, 0.5);
+        }
+        
+        .glow-text-cyan {
+            color: #64ffda;
+            text-shadow: 0 0 10px rgba(100, 255, 218, 0.5);
+        }
+        
+        .btn-glow {
+            position: relative;
+            overflow: hidden;
+            transition: all 0.3s ease;
+        }
+        
+        .btn-glow::after {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: -100%;
+            width: 100%;
+            height: 100%;
+            background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.2), transparent);
+            transition: all 0.6s ease;
+        }
+        
+        .btn-glow:hover::after {
+            left: 100%;
+        }
+        
+        .price-card {
+            transition: transform 0.3s ease, box-shadow 0.3s ease;
+        }
+        
+        .price-card:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 10px 25px rgba(0, 0, 0, 0.5);
+        }
+        
+        .chart-container {
+            position: relative;
+            border-radius: 0.5rem;
+            overflow: hidden;
+        }
+        
+        .chart-container::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            height: 1px;
+            background: linear-gradient(90deg, transparent, #d4af37, transparent);
+        }
+        
+        .chart-container::after {
+            content: '';
+            position: absolute;
+            bottom: 0;
+            left: 0;
+            right: 0;
+            height: 1px;
+            background: linear-gradient(90deg, transparent, #d4af37, transparent);
+        }
+        
+        .input-field {
+            background-color: rgba(23, 42, 70, 0.5);
+            border: 1px solid rgba(212, 175, 55, 0.3);
+            color: #ffffff;
+            transition: all 0.3s ease;
+        }
+        
+        .input-field:focus {
+            border-color: #d4af37;
+            box-shadow: 0 0 10px rgba(212, 175, 55, 0.5);
+            outline: none;
+        }
+        
+        .table-container {
+            overflow-x: auto;
+        }
+        
+        .data-table {
+            border-collapse: separate;
+            border-spacing: 0;
+            border-radius: 0.5rem;
+            overflow: hidden;
+        }
+        
+        .data-table th {
+            background: linear-gradient(135deg, #172a46, #0a192f);
+            padding: 0.75rem;
+            text-align: left;
+            border-bottom: 1px solid rgba(212, 175, 55, 0.3);
+        }
+        
+        .data-table td {
+            padding: 0.75rem;
+            border-bottom: 1px solid rgba(212, 175, 55, 0.1);
+        }
+        
+        .data-table tr:hover td {
+            background-color: rgba(212, 175, 55, 0.05);
+        }
+        
+        .invitation-banner {
+            background: linear-gradient(135deg, #0a192f, #172a46);
+            border: 1px solid rgba(212, 175, 55, 0.3);
+            border-radius: 0.5rem;
+            padding: 1rem;
+            text-align: center;
+            position: relative;
+            overflow: hidden;
+        }
+        
+        .invitation-banner::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: linear-gradient(45deg, transparent, rgba(212, 175, 55, 0.1), transparent);
+            transform: translateX(-100%);
+            animation: shine 3s infinite;
+        }
+        
+        @keyframes shine {
+            100% {
+                transform: translateX(100%);
+            }
+        }
+        
+        .contract-link {
+            color: #64ffda;
+            text-decoration: none;
+            position: relative;
+            transition: all 0.3s ease;
+        }
+        
+        .contract-link::after {
+            content: '';
+            position: absolute;
+            bottom: -2px;
+            left: 0;
+            width: 0;
+            height: 1px;
+            background-color: #64ffda;
+            transition: width 0.3s ease;
+        }
+        
+        .contract-link:hover {
+            color: #a8fff0;
+        }
+        
+        .contract-link:hover::after {
+            width: 100%;
+        }
+        
+        .language-selector {
+            background-color: rgba(23, 42, 70, 0.5);
+            border: 1px solid rgba(212, 175, 55, 0.3);
+            color: #ffffff;
+            padding: 0.5rem;
+            border-radius: 0.25rem;
+            transition: all 0.3s ease;
+        }
+        
+        .language-selector:focus {
+            border-color: #d4af37;
+            box-shadow: 0 0 10px rgba(212, 175, 55, 0.5);
+            outline: none;
+        }
+        
+        .result-container {
+            border-radius: 0.5rem;
+            padding: 1rem;
+            background: linear-gradient(135deg, rgba(23, 42, 70, 0.8), rgba(10, 25, 47, 0.8));
+            border: 1px solid rgba(212, 175, 55, 0.3);
+        }
+        
+        .explanation-text {
+            font-size: 0.75rem;
+            color: #a0aec0;
+            margin-left: 0.5rem;
+            font-style: italic;
+            display: inline;
+        }
+        
+        .result-item {
+            margin-bottom: 1rem;
+        }
+        
+        .result-title {
+            display: flex;
+            align-items: center;
+            margin-bottom: 0.25rem;
+        }
+    </style>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/moment.js/2.29.1/moment.min.js"></script>
+</head>
+<body class="text-gray-200">
+    <div class="container mx-auto px-4 py-6 max-w-7xl">
+        <!-- 顶部导航栏 -->
+        <div class="flex flex-col md:flex-row justify-between items-center mb-6">
+            <!-- 标题部分 -->
+            <div class="text-center md:text-left mb-4 md:mb-0">
+                <h1 id="main-title" class="text-3xl font-bold glow-text">River 收益计算器</h1>
+                <p id="subtitle" class="text-gray-400 text-sm">精确计算您的River和RiverPts投资收益</p>
+            </div>
+            
+            <!-- 链接部分 -->
+            <div class="flex flex-col sm:flex-row gap-3">
+                <!-- 邀请链接 -->
+                <a href="app.river.inc/?ref=xiogdmonng81069" target="_blank" class="btn-glow bg-accent hover:bg-accent-light text-primary font-bold py-2 px-4 rounded-lg text-sm transition duration-300 ease-in-out transform hover:scale-105 inline-flex items-center justify-center">
+                    <i class="fa fa-link mr-2"></i> <span id="invitation-link-text">使用我的邀请链接</span>
+                </a>
+                
+                <!-- 推特链接 -->
+                <a href="https://x.com/xiogdmonng81069" target="_blank" class="btn-glow bg-[#1DA1F2] hover:bg-[#1a91da] text-white font-white font-bold py-2 px-4 rounded-lg text-sm transition duration-300 ease-in-out transform hover:scale-105 inline-flex items-center justify-center">
+                    <i class="fa fa-twitter mr-2"></i> <span id="twitter-link-text">关注我的推特</span>
+                </a>
+            </div>
+        </div>
+        
+        <!-- 语言选择器 -->
+        <div class="flex justify-end-end mb-8 items-center">
+            <span class="mr-2 text-gray-300">Language:</span>
+            <select id="language" class="language-selector">
+                <option value="zh">中文</option>
+                <option value="en">English</option>
+                <option value="ja">日本語</option>
+                <option value="ko">한국어</option>
+                <option value="es">Español</option>
+                <option value="th">ภาษาไทย</option>
+                <option value="fr">Français</option>
+                <option value="ar">العربية</option>
+                <option value="pt">Português</option>
+                <option value="ru">Русский</option>
+                <option value="de">Deutsch</option>
+                <option value="it">Italiano</option>
+                <option value="vi">Tiếng Việt</option>
+            </select>
+        </div>
+
+        <!-- 价格部分 -->
+        <div class="price-section grid grid-cols-1 md:grid-cols-3 gap-6 mb-10">
+            <div class="price-card glow-border bg-gradient-card p-6">
+                <h2 id="river-title" class="text-xl font-semibold mb-2 text-gray-300">River 当前价格:</h2>
+                <p id="river-price" class="text-3xl font-bold glow-text animate-pulse-slow">$加载中...</p>
+            </div>
+            <div class="price-card glow-border bg-gradient-card p-6">
+                <h2 id="riverpts-title" class="text-xl font-semibold mb-2 text-gray-300">RiverPts 当前价格:</h2>
+                <p id="riverpts-price" class="text-3xl font-bold glow-text animate-pulse-slow">$加载中...</p>
+            </div>
+            <div class="price-card glow-border bg-gradient-card p-6">
+                <h2 id="countdown-title" class="text-xl font-semibold mb-2 text-gray-300">下次更新倒计时:</h2>
+                <p id="countdown" class="text-3xl font-bold glow-text-cyan animate-pulse-slow">60</p>
+            </div>
+        </div>
+
+        <!-- 计算器部分 -->
+        <div class="calculator glow-border bg-gradient-card p-6 mb-10">
+            <h2 id="calculator-title" class="text-2xl font-bold mb-6 glow-text">计算器</h2>
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                <div class="glow-border bg-gradient-card p-6 h-full">
+                    <div class="mb-4">
+                        <label id="riverpts-num-label" class="block mb-2 text-gray-300">RiverPts 数量:</label>
+                        <input type="number" id="riverpts-num" value="1" class="input-field w-full p-3 rounded">
+                    </div>
+                    <div class="mb-4">
+                        <label id="predicted-price-label" class="block mb-2 text-gray-300">未来预测 River 价格:</label>
+                        <input type="number" id="predicted-price" value="0" class="input-field w-full p-3 rounded">
+                    </div>
+                    <div class="mb-4">
+                        <label id="staking-days-label" class="block mb-2 text-gray-300">质押天数:</label>
+                        <select id="staking-days" class="input-field w-full p-3 rounded"></select>
+                    </div>
+                    <button id="calculate-btn" class="btn-glow bg-accent hover:bg-accent-light text-primary font-bold py-3 px-6 rounded transition duration-300 ease-in-out transform hover:scale-105">计算</button>
+                </div>
+                <div class="result-container h-full">
+                    <div id="result" class="text-lg"></div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 表格部分 -->
+        <div class="table mb-10">
+            <h2 id="current-table-title" class="text-2xl font-bold mb-4 glow-text">基于当前 River 价格的收益表</h2>
+            <div class="table-container glow-border bg-gradient-card p-6">
+                <div class="overflow-x-auto">
+                    <table id="yield-table" class="data-table w-full min-w-[1200px]">
+                        <thead>
+                            <tr>
+                                <th id="days-header" class="px-8 py-4 text-left">天数 (日期)</th>
+                                <th id="rate-header" class="px-8 py-4 text-left">兑换比例</th>
+                                <th id="implied-price-header" class="px-8 py-4 text-left">RiverPts 隐含价格</th>
+                                <th id="net-benefit-header" class="px-8 py-4 text-left">净收益 (1 RiverPts)</th>
+                                <th id="yield-header" class="px-8 py-4 text-left">收益率</th>
+                            </tr>
+                        </thead>
+                        <tbody></tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        <!-- 图表部分 -->
+        <div class="charts mb-10">
+            <h2 id="river-chart-title" class="text-2xl font-bold mb-4 glow-text">River 价格曲线</h2>
+            <div class="chart-container glow-border mb-8">
+                <iframe src="https://dexscreener.com/bsc/0x7d6f2c4fb78b44527efec5bd5f39d85b04c1c5a2?embed=1&theme=dark&info=0" class="w-full h-96"></iframe>
+            </div>
+
+            <h2 id="riverpts-chart-title" class="text-2xl font-bold mb-4 glow-text">RiverPts 价格曲线</h2>
+            <div class="chart-container glow-border">
+                <iframe src="https://dexscreener.com/bsc/0xe1ae40a55fff9481381757e2c78478f6e43e73e4?embed=1&theme=dark&info=0" class="w-full h-96"></iframe>
+            </div>
+        </div>
+
+        <!-- 合约链接 -->
+        <div class="glow-border bg-gradient-card p-6">
+            <h3 id="contracts-title" class="text-xl font-bold mb-4 glow-text">合约链接</h3>
+            <p class="mb-2"><span id="river-contract-text">River 合约:</span> <a href="https://bscscan.com/token/0xda7ad9dea9397cffddae2f8a052b82f1484252b3" target="_blank" class="contract-link">0xda7ad9dea9397cffddae2f8a052b82f1484252b3</a></p>
+            <p><span id="riverpts-contract-text">RiverPts 合约:</span> <a href="https://bscscan.com/token/0xfc6be825925b7a83d131e33b46efef9084f0e014" target="_blank" class="contract-link">0xfc6be825925b7a83d131e33b46efef9084f0e014</a></p>
+        </div>
+    </div>
+
+    <script>
+        const currentDay = 25;
+        const currentDate = moment('2025-10-18');
+        const rates = {
+            1: 0.000111, 2: 0.000222, 3: 0.000333, 4: 0.000444, 5: 0.000556,
+            6: 0.000667, 7: 0.000778, 8: 0.000889, 9: 0.001000, 10: 0.0011111,
+            11: 0.001222, 12: 0.001333, 13: 0.001444, 14: 0.001556, 15: 0.001667,
+            16: 0.001778, 17: 0.001889, 18: 0.002000, 19: 0.002111, 20: 0.002222,
+            21: 0.002333, 22: 0.002444, 23: 0.002556, 24: 0.002667, 25: 0.002778,
+            26: 0.002889, 27: 0.003000, 28: 0.003111, 29: 0.003222, 30: 0.003333,
+            31: 0.003444, 32: 0.003556, 33: 0.003667, 34: 0.003778, 35: 0.003889,
+            36: 0.004000, 37: 0.004111, 38: 0.004222, 39: 0.004333, 40: 0.004444,
+            41: 0.004556, 42: 0.004667, 43: 0.004778, 44: 0.004889, 45: 0.005000,
+            46: 0.005111, 47: 0.005222, 48: 0.005333, 49: 0.005444, 50: 0.005556,
+            51: 0.005667, 52: 0.005778, 53: 0.005889, 54: 0.006000, 55: 0.006111,
+            56: 0.006222, 57: 0.006333, 58: 0.006444, 59: 0.006556, 60: 0.006667,
+            61: 0.006778, 62: 0.006889, 63: 0.007000, 64: 0.007111, 65: 0.007222,
+            66: 0.007333, 67: 0.007444, 68: 0.007556, 69: 0.007667, 70: 0.007778,
+            71: 0.007889, 72: 0.008000, 73: 0.008111, 74: 0.008222, 75: 0.008333,
+            76: 0.008444, 77: 0.008556, 78: 0.008667, 79: 0.008778, 80: 0.008889,
+            81: 0.009000, 82: 0.009111, 83: 0.009222, 84: 0.009333, 85: 0.009444,
+            86: 0.009556, 87: 0.009667, 88: 0.009778, 89: 0.009889, 90: 0.010000,
+            91: 0.010222, 92: 0.010444, 93: 0.010667, 94: 0.010889, 95: 0.011111,
+            96: 0.011333, 97: 0.011556, 98: 0.011778, 99: 0.012000, 100: 0.012222,
+            101: 0.012444, 102: 0.012667, 103: 0.012889, 104: 0.013111, 105: 0.013333,
+            106: 0.013556, 107: 0.013778, 108: 0.014000, 109: 0.014222, 110: 0.014444,
+            111: 0.014667, 112: 0.014889, 113: 0.015111, 114: 0.015333, 115: 0.015556,
+            116: 0.015778, 117: 0.016000, 118: 0.016222, 119: 0.016444, 120: 0.016667,
+            121: 0.016889, 122: 0.017111, 123: 0.017333, 124: 0.017556, 125: 0.017778,
+            126: 0.018000, 127: 0.018222, 128: 0.018444, 129: 0.018667, 130: 0.018889,
+            131: 0.019111, 132: 0.019333, 133: 0.019556, 134: 0.019778, 135: 0.020000,
+            136: 0.020222, 137: 0.020444, 138: 0.020667, 139: 0.020889, 140: 0.021111,
+            141: 0.021333, 142: 0.021556, 143: 0.021778, 144: 0.022000, 145: 0.022222,
+            146: 0.022444, 147: 0.022667, 148: 0.022889, 149: 0.023111, 150: 0.023333,
+            151: 0.023556, 152: 0.023778, 153: 0.024000, 154: 0.024222, 155: 0.024444,
+            156: 0.024667, 157: 0.024889, 158: 0.025111, 159: 0.025333, 160: 0.025556,
+            161: 0.025778, 162: 0.026000, 163: 0.026222, 164: 0.026444, 165: 0.026667,
+            166: 0.026889, 167: 0.027111, 168: 0.027333, 169: 0.027556, 170: 0.027778,
+            171: 0.028000, 172: 0.028222, 173: 0.028444, 174: 0.028667, 175: 0.028889,
+            176: 0.029111, 177: 0.029333, 178: 0.029556, 179: 0.029778, 180: 0.030000
+        };
+
+        const texts = {
+            zh: {
+                mainTitle: 'River 收益计算器',
+                subtitle: '精确计算您的River和RiverPts投资收益',
+                invitationLinkText: '使用我的邀请链接',
+                twitterLinkText: '关注我的推特',
+                riverTitle: 'River 当前价格:',
+                riverptsTitle: 'RiverPts 当前价格:',
+                countdownTitle: '下次更新倒计时:',
+                riverChartTitle: 'River 价格曲线',
+                riverptsChartTitle: 'RiverPts 价格曲线',
+                calculatorTitle: '计算器',
+                riverptsNumLabel: 'RiverPts 数量:',
+                predictedPriceLabel: '未来预测 River 价格:',
+                stakingDaysLabel: '质押天数:',
+                calculateBtn: '计算',
+                principalLabel: '本金 (RiverPts成本):',
+                principalExplanation: 'RiverPts数量 × 当前RiverPts价格',
+                predictedResult: '基于预测价格的价值: ',
+                predictedExplanation: 'RiverPts数量 × 兑换比例 × 预测River价格',
+                currentNetBenefit: '基于当前价格的净收益: ',
+                currentNetExplanation: '(RiverPts数量 × 兑换比例 × 当前River价格) - 本金',
+                yieldRate: '收益率: ',
+                yieldExplanation: '净收益 ÷ 本金 × 100%',
+                currentTableTitle: '基于当前 River 价格的收益表',
+                contractsTitle: '合约链接',
+                riverContractText: 'River 合约:',
+                riverptsContractText: 'RiverPts 合约:',
+                impliedPriceHeader: 'RiverPts 隐含价格',
+                netBenefitHeader: '净收益 (1 RiverPts)',
+                yieldHeader: '收益率',
+                daysHeader: '天数 (日期)',
+                rateHeader: '兑换比例',
+                calculationResult: '计算结果',
+                breakEvenPrice180Days: '180天后保本价格 (River):',
+                formula: '计算公式: 当前RiverPts价格 / 0.03',
+                breakEvenExplanation: '当River价格达到此值时，180天后兑换可收回成本'
+            },
+            en: {
+                mainTitle: 'River Profit Calculator',
+                subtitle: 'Accurately calculate your River and RiverPts investment returns',
+                invitationLinkText: 'Use my referral link',
+                twitterLinkText: 'Follow my Twitter',
+                riverTitle: 'River Current Price:',
+                riverptsTitle: 'RiverPts Current Price:',
+                countdownTitle: 'Next Update Countdown:',
+                riverChartTitle: 'River Price Chart',
+                riverptsChartTitle: 'RiverPts Price Chart',
+                calculatorTitle: 'Calculator',
+                riverptsNumLabel: 'RiverPts Number:',
+                predictedPriceLabel: 'Predicted Future River Price:',
+                stakingDaysLabel: 'Staking Days:',
+                calculateBtn: 'Calculate',
+                principalLabel: 'Principal (RiverPts Cost):',
+                principalExplanation: 'RiverPts Quantity × Current RiverPts Price',
+                predictedResult: 'Value Based on Predicted Future Price: ',
+                predictedExplanation: 'RiverPts Quantity × Exchange Rate × Predicted River Price',
+                currentNetBenefit: 'Net Benefit Based on Current Price: ',
+                currentNetExplanation: '(RiverPts Quantity × Exchange Rate × Current River Price) - Principal',
+                yieldRate: 'Yield Rate: ',
+                yieldExplanation: 'Net Benefit ÷ Principal × 100%',
+                currentTableTitle: 'Yield Table Based on Current River Price',
+                contractsTitle: 'Contract Links',
+                riverContractText: 'River Contract:',
+                riverptsContractText: 'RiverPts Contract:',
+                impliedPriceHeader: 'RiverPts Implied Price',
+                netBenefitHeader: 'Net Benefit (1 RiverPts)',
+                yieldHeader: 'Yield Rate',
+                daysHeader: 'Days (Date)',
+                rateHeader: 'Exchange Rate',
+                calculationResult: 'Calculation Result',
+                breakEvenPrice180Days: 'Break-even Price After 180 Days (River):',
+                formula: 'Formula: Current RiverPts Price / 0.03',
+                breakEvenExplanation: 'When River price reaches this value, you can recover your cost after 180 days'
+            },
+            ja: {
+                mainTitle: 'River 収益計算機',
+                subtitle: 'RiverとRiverPtsの投資収益を正確に計算',
+                invitationLinkText: '私の紹介リンクを使用',
+                twitterLinkText: '私のTwitterをフォロー',
+                riverTitle: 'River 現在価格:',
+                riverptsTitle: 'RiverPts 現在価格:',
+                countdownTitle: '次回更新までのカウントダウン:',
+                riverChartTitle: 'River 価格曲線',
+                riverptsChartTitle: 'RiverPts 価格曲線',
+                calculatorTitle: '計算機',
+                riverptsNumLabel: 'RiverPts 数量:',
+                predictedPriceLabel: '未来予測 River 価格:',
+                stakingDaysLabel: 'ステーキング日数:',
+                calculateBtn: '計算',
+                principalLabel: '元本 (RiverPtsコスト):',
+                principalExplanation: 'RiverPts数量 × 現在のRiverPts価格',
+                predictedResult: '予測価格に基づく価値: ',
+                predictedExplanation: 'RiverPts数量 × 交換レート × 予測River価格',
+                currentNetBenefit: '現在価格に基づく純利益: ',
+                currentNetExplanation: '(RiverPts数量 × 交換レート × 現在のRiver価格) - 元本',
+                yieldRate: '収益率: ',
+                yieldExplanation: '純利益 ÷ 元本 × 100%',
+                currentTableTitle: '現在のRiver価格に基づく収益表',
+                contractsTitle: 'コントラクトリンク',
+                riverContractText: 'River コントラクト:',
+                riverptsContractText: 'RiverPts コントラクト:',
+                impliedPriceHeader: 'RiverPts 暗示価格',
+                netBenefitHeader: '純利益 (1 RiverPts)',
+                yieldHeader: '収益率',
+                daysHeader: '日数 (日付)',
+                rateHeader: '交換レート',
+                calculationResult: '計算結果',
+                breakEvenPrice180Days: '180日後の損益分岐点価格 (River):',
+                formula: '計算式: 現在のRiverPts価格 / 0.03',
+                breakEvenExplanation: 'River価格がこの値に達すると、180日後に交換して元本を回収できます'
+            },
+            ko: {
+                mainTitle: 'River 수익 계산기',
+                subtitle: 'River 및 RiverPts 투자 수익률을 정확히 계산하세요',
+                invitationLinkText: '내 추천 링크 사용',
+                twitterLinkText: '내 트위터 팔로우',
+                riverTitle: 'River 현재 가격:',
+                riverptsTitle: 'RiverPts 현재 가격:',
+                countdownTitle: '다음 업데이트 카운트다운:',
+                riverChartTitle: 'River 가격 곡선',
+                riverptsChartTitle: 'RiverPts 가격 곡선',
+                calculatorTitle: '계산기',
+                riverptsNumLabel: 'RiverPts 수량:',
+                predictedPriceLabel: '미래 예측 River 가격:',
+                stakingDaysLabel: '스테이킹 일수:',
+                calculateBtn: '계산',
+                principalLabel: '원금 (RiverPts 비용):',
+                principalExplanation: 'RiverPts 수량 × 현재 RiverPts 가격',
+                predictedResult: '예측 가격 기반 가치: ',
+                predictedExplanation: 'RiverPts 수량 × 교환 비율 × 예측 River 가격',
+                currentNetBenefit: '현재 가격 기반 순수익: ',
+                currentNetExplanation: '(RiverPts 수량 × 교환 비율 × 현재 River 가격) - 원금',
+                yieldRate: '수익률: ',
+                yieldExplanation: '순수익 ÷ 원금 × 100%',
+                currentTableTitle: '현재 River 가격 기반 수익 표',
+                contractsTitle: '계약 링크',
+                riverContractText: 'River 계약:',
+                riverptsContractText: 'RiverPts 계약:',
+                impliedPriceHeader: 'RiverPts 암시 가격',
+                netBenefitHeader: '순수익 (1 RiverPts)',
+                yieldHeader: '수익률',
+                daysHeader: '일수 (날짜)',
+                rateHeader: '교환 비율',
+                calculationResult: '계산 결과',
+                breakEvenPrice180Days: '180일 후 손익분기점 가격 (River):',
+                formula: '공식: 현재 RiverPts 가격 / 0.03',
+                breakEvenExplanation: 'River 가격이 이 값에 도달하면 180일 후 교환하여 원금을 회수할 수 있습니다'
+            },
+            es: {
+                mainTitle: 'Calculadora de Beneficios River',
+                subtitle: 'Calcula con precisión los beneficios de tu inversión en River y RiverPts',
+                invitationLinkText: 'Usa mi enlace de referencia',
+                twitterLinkText: 'Sigue mi Twitter',
+                riverTitle: 'Precio actual de River:',
+                riverptsTitle: 'Precio actual de RiverPts:',
+                countdownTitle: 'Cuenta regresiva para la próxima actualización:',
+                riverChartTitle: 'Curva de precios de River',
+                riverptsChartTitle: 'Curva de precios de RiverPts',
+                calculatorTitle: 'Calculadora',
+                riverptsNumLabel: 'Número de RiverPts:',
+                predictedPriceLabel: 'Precio predicho de River en el futuro:',
+                stakingDaysLabel: 'Días de staking:',
+                calculateBtn: 'Calcular',
+                principalLabel: 'Principal (costo de RiverPts):',
+                principalExplanation: 'Cantidad de RiverPts × Precio actual de RiverPts',
+                predictedResult: 'Valor basado en el precio predicho: ',
+                predictedExplanation: 'Cantidad de RiverPts × Tasa de cambio × Precio predicho de River',
+                currentNetBenefit: 'Beneficio neto basado en el precio actual: ',
+                currentNetExplanation: '(Cantidad de RiverPts × Tasa de cambio × Precio actual de River) - Principal',
+                yieldRate: 'Tasa de rendimiento: ',
+                yieldExplanation: 'Beneficio neto ÷ Principal × 100%',
+                currentTableTitle: 'Tabla de rendimiento basada en el precio actual de River',
+                contractsTitle: 'Enlaces de contratos',
+                riverContractText: 'Contrato de River:',
+                riverptsContractText: 'Contrato de RiverPts:',
+                impliedPriceHeader: 'Precio implícito de RiverPts',
+                netBenefitHeader: 'Beneficio neto (1 RiverPts)',
+                yieldHeader: 'Tasa de rendimiento',
+                daysHeader: 'Días (Fecha)',
+                rateHeader: 'Tasa de cambio',
+                calculationResult: 'Resultado del cálculo',
+                breakEvenPrice180Days: 'Precio de equilibrio después de 180 días (River):',
+                formula: 'Fórmula: Precio actual de RiverPts / 0.03',
+                breakEvenExplanation: 'Cuando el precio de River alcance este valor, podrás recuperar tu inversión después de 180 días'
+            },
+            th: {
+                mainTitle: 'เครื่องคิดเลขผลตอบแทน River',
+                subtitle: 'คำนวณผลตอบแทนการลงทุน River และ RiverPts ได้อย่างแม่นยำ',
+                invitationLinkText: 'ใช้ลิงก์อ้างอิงของฉัน',
+                twitterLinkText: 'ติดตามทวิตเตอร์ของฉัน',
+                riverTitle: 'ราคาปัจจุบันของ River:',
+                riverptsTitle: 'ราคาปัจจุบันของ RiverPts:',
+                countdownTitle: 'การนับถอยหลังสำหรับการอัปเดตครั้งต่อไป:',
+                riverChartTitle: 'เส้นโค้งราคาของ River',
+                riverptsChartTitle: 'เส้นโค้งราคาของ RiverPts',
+                calculatorTitle: 'เครื่องคิดเลข',
+                riverptsNumLabel: 'จำนวน RiverPts:',
+                predictedPriceLabel: 'ราคาคาดการณ์ของ River ในอนาคต:',
+                stakingDaysLabel: 'จำนวนวันสเตกคิ้ง:',
+                calculateBtn: 'คำนวณ',
+                principalLabel: 'เงินต้น (ต้นทุน RiverPts):',
+                principalExplanation: 'จำนวน RiverPts × ราคาปัจจุบันของ RiverPts',
+                predictedResult: 'มูลคตามราคาคาดการณ์: ',
+                predictedExplanation: 'จำนวน RiverPts × อัตราแลกเปลี่ยน × ราคาคาดการณ์ของ River',
+                currentNetBenefit: 'ผลกำไรขาดขาดทุนตามราคาปัจจุบัน: ',
+                currentNetExplanation: '(จำนวน RiverPts × อัตราแลกเปลี่ยน × ราคาปัจจุบันของ River) - เงินต้น',
+                yieldRate: 'อัตราผลตอบแทน: ',
+                yieldExplanation: 'ผลกำไรขาดขาดทุน ÷ เงินต้น × 100%',
+                currentTableTitle: 'ตารางผลตอบแทนตามราคาปัจจุบันของ River',
+                contractsTitle: 'ลิงก์สัญญา',
+                riverContractText: 'สัญญาของ River:',
+                riverptsContractText: 'สัญญาของ RiverPts:',
+                impliedPriceHeader: 'ราคาอ_implícิทของ RiverPts',
+                netBenefitHeader: 'ผลกำไรขาดขาดทุน (1 RiverPts)',
+                yieldHeader: 'อัตราผลตอบแทน',
+                daysHeader: 'จำนวนวัน (วันที่)',
+                rateHeader: 'อัตราแลกเปลี่ยน',
+                calculationResult: 'ผลการคำนวณ',
+                breakEvenPrice180Days: 'ราคาหมดต้นทุนหลังจาก 180 วัน (River):',
+                formula: 'สูตร: ราคาปัจจุบันของ RiverPts / 0.03',
+                breakEvenExplanation: 'เมื่อราคาของ Riverถึงค่านี้ คุณสามารถแลกเปลี่ยนเพื่อเรียกคืนเงินต้นหลังจาก 180 วัน'
+            },
+            fr: {
+                mainTitle: 'Calculatrice de bénéfice River',
+                subtitle: 'Calculez avec précision les bénéfices de votre investissement River et RiverPts',
+                invitationLinkText: 'Utilisez mon lien de parrainage',
+                twitterLinkText: 'Suivez mon Twitter',
+                riverTitle: 'Prix actuel de River:',
+                riverptsTitle: 'Prix actuel de RiverPts:',
+                countdownTitle: 'Compte à rebours avant la prochaine mise à jour:',
+                riverChartTitle: 'Courbe de prix de River',
+                riverptsChartTitle: 'Courbe de prix de RiverPts',
+                calculatorTitle: 'Calculatrice',
+                riverptsNumLabel: 'Nombre de RiverPts:',
+                predictedPriceLabel: 'Prix prévu de River dans le futur:',
+                stakingDaysLabel: 'Jours de staking:',
+                calculateBtn: 'Calculer',
+                principalLabel: 'Principal (coût des RiverPts):',
+                principalExplanation: 'Quantité de RiverPts × Prix actuel des RiverPts',
+                predictedResult: 'Valeur basée sur le prix prévu: ',
+                predictedExplanation: 'Quantité de RiverPts × Taux de change × Prix prévu de River',
+                currentNetBenefit: 'Bénéfice net basé sur le prix actuel: ',
+                currentNetExplanation: '(Quantité de RiverPts × Taux de change × Prix actuel de River) - Principal',
+                yieldRate: 'Taux de rendement: ',
+                yieldExplanation: 'Bénéfice net ÷ Principal × 100%',
+                currentTableTitle: 'Tableau de rendement basé sur le prix actuel de River',
+                contractsTitle: 'Liens de contrat',
+                riverContractText: 'Contrat de River:',
+                riverptsContractText: 'Contrat de RiverPts:',
+                impliedPriceHeader: 'Prix implicite de RiverPts',
+                netBenefitHeader: 'Bénéfice net (1 RiverPts)',
+                yieldHeader: 'Taux de rendement',
+                daysHeader: 'Jours (Date)',
+                rateHeader: 'Taux de change',
+                calculationResult: 'Résultat du calcul',
+                breakEvenPrice180Days: 'Prix de rentabilité après 180 jours (River):',
+                formula: 'Formule: Prix actuel de RiverPts / 0.03',
+                breakEvenExplanation: 'Lorsque le prix de River atteint cette valeur, vous pouvez récupérer votre investissement après 180 jours'
+            },
+            ar: {
+                mainTitle: 'حاسبة ربح ريفر',
+                subtitle: 'احسب أرباح استثمارك في ريفر و ريفر بيتس بدقة',
+                invitationLinkText: 'استخدم رابط الدعوة الخاص بي',
+                twitterLinkText: 'اتبع تويتري',
+                riverTitle: 'سعر ريفر الحالي:',
+                riverptsTitle: 'سعر ريفر بيتس الحالي:',
+                countdownTitle: 'عد التنازلي للتحديث التالي:',
+                riverChartTitle: 'منحنى سعر ريفر',
+                riverptsChartTitle: 'منحنى سعر ريفر بيتس',
+                calculatorTitle: 'الحاسبة',
+                riverptsNumLabel: 'عدد ريفر بيتس:',
+                predictedPriceLabel: 'سعر ريفر المتوقع في المستقبل:',
+                stakingDaysLabel: 'أيام الاستيكينج:',
+                calculateBtn: 'احسب',
+                principalLabel: 'الرأس المالي (كلفة ريفر بيتس):',
+                principalExplanation: 'عدد ريفر بيتس × سعر ريفر بيتس الحالي',
+                predictedResult: 'القيمة بناءً على السعر المتوقع: ',
+                predictedExplanation: 'عدد ريفر بيتس × سعر التحويل × سعر ريفر المتوقع',
+                currentNetBenefit: 'الربح الصافي بناءً على السعر الحالي: ',
+                currentNetExplanation: '(عدد ريفر بيتس × سعر التحويل × سعر ريفر الحالي) - الرأس المالي',
+                yieldRate: 'معدل العائد: ',
+                yieldExplanation: 'الربح الصافي ÷ الرأس المالي × 100%',
+                currentTableTitle: 'جدول العائدات بناءً على سعر ريفر الحالي',
+                contractsTitle: 'روابط العقود',
+                riverContractText: 'عقد ريفر:',
+                riverptsContractText: 'عقد ريفر بيتس:',
+                impliedPriceHeader: 'سعر ريفر بيتس الضمني',
+                netBenefitHeader: 'الربح الصافي (1 ريفر بيتس)',
+                yieldHeader: 'معدل العائد',
+                daysHeader: 'الأيام (التاريخ)',
+                rateHeader: 'سعر التحويل',
+                calculationResult: 'نتيجة الحساب',
+                breakEvenPrice180Days: 'سعر التعادل بعد 180 يومًا (ريفر):',
+                formula: 'الصيغة: سعر ريفر بيتس الحالي / 0.03',
+                breakEvenExplanation: 'عندما يصل سعر ريفر إلى هذه القيمة، يمكنك استرداد استثمارك بعد 180 يومًا'
+            },
+            pt: {
+                mainTitle: 'Calculadora de Lucro River',
+                subtitle: 'Calcule com precisão os lucros da sua investimento em River e RiverPts',
+                invitationLinkText: 'Use meu link de indicação',
+                twitterLinkText: 'Siga meu Twitter',
+                riverTitle: 'Preço atual do River:',
+                riverptsTitle: 'Preço atual do RiverPts:',
+                countdownTitle: 'Contagem regressiva para a próxima atualização:',
+                riverChartTitle: 'Curva de preços do River',
+                riverptsChartTitle: 'Curva de preços do RiverPts',
+                calculatorTitle: 'Calculadora',
+                riverptsNumLabel: 'Número de RiverPts:',
+                predictedPriceLabel: 'Preço previsto do River no futuro:',
+                stakingDaysLabel: 'Dias de staking:',
+                calculateBtn: 'Calcular',
+                principalLabel: 'Principal (custo do RiverPts):',
+                principalExplanation: 'Quantidade de RiverPts × Preço atual do RiverPts',
+                predictedResult: 'Valor baseado no preço previsto: ',
+                predictedExplanation: 'Quantidade de RiverPts × Taxa de câmbio × Preço previsto do River',
+                currentNetBenefit: 'Lucro líquido baseado no preço atual: ',
+                currentNetExplanation: '(Quantidade de RiverPts × Taxa de câmbio × Preço atual do River) - Principal',
+                yieldRate: 'Taxa de rendimento: ',
+                yieldExplanation: 'Lucro líquido ÷ Principal × 100%',
+                currentTableTitle: 'Tabela de rendimento baseada no preço atual do River',
+                contractsTitle: 'Links de contrato',
+                riverContractText: 'Contrato do River:',
+                riverptsContractText: 'Contrato do RiverPts:',
+                impliedPriceHeader: 'Preço implícito do RiverPts',
+                netBenefitHeader: 'Lucro líquido (1 RiverPts)',
+                yieldHeader: 'Taxa de rendimento',
+                daysHeader: 'Dias (Data)',
+                rateHeader: 'Taxa de câmbio',
+                calculationResult: 'Resultado do cálculo',
+                breakEvenPrice180Days: 'Preço de equilíbrio após 180 dias (River):',
+                formula: 'Fórmula: Preço atual do RiverPts / 0.03',
+                breakEvenExplanation: 'Quando o preço do River atingir este valor, você poderá recuperar seu investimento após 180 dias'
+            },
+            ru: {
+                mainTitle: 'Калькулятор прибыли River',
+                subtitle: 'Точно рассчитайте прибыль от инвестиций в River и RiverPts',
+                invitationLinkText: 'Используйте мою реферальную ссылку',
+                twitterLinkText: 'Подпишитесь на мой Twitter',
+                riverTitle: 'Текущий курс River:',
+                riverptsTitle: 'Текущий курс RiverPts:',
+                countdownTitle: 'Отсчет до следующего обновления:',
+                riverChartTitle: 'Кривая цены River',
+                riverptsChartTitle: 'Кривая цены RiverPts',
+                calculatorTitle: 'Калькулятор',
+                riverptsNumLabel: 'Количество RiverPts:',
+                predictedPriceLabel: 'Прогнозируемая цена River в будущем:',
+                stakingDaysLabel: 'Дни стейкинга:',
+                calculateBtn: 'Рассчитать',
+                principalLabel: 'Основной капитал (стоимость RiverPts):',
+                principalExplanation: 'Количество RiverPts × Текущий курс RiverPts',
+                predictedResult: 'Значение по прогнозируемой цене: ',
+                predictedExplanation: 'Количество RiverPts × Курс обмена × Прогнозируемая цена River',
+                currentNetBenefit: 'Чистая прибыль по текущей цене: ',
+                currentNetExplanation: '(Количество RiverPts × Курс обмена × Текущий курс River) - Основной капитал',
+                yieldRate: 'Доходность: ',
+                yieldExplanation: 'Чистая прибыль ÷ Основной капитал × 100%',
+                currentTableTitle: 'Таблица доходности по текущей цене River',
+                contractsTitle: 'Ссылки на контракты',
+                riverContractText: 'Контракт River:',
+                riverptsContractText: 'Контракт RiverPts:',
+                impliedPriceHeader: 'Неявная цена RiverPts',
+                netBenefitHeader: 'Чистая прибыль (1 RiverPts)',
+                yieldHeader: 'Доходность',
+                daysHeader: 'Дни (Дата)',
+                rateHeader: 'Курс обмена',
+                calculationResult: 'Результат расчета',
+                breakEvenPrice180Days: 'Цена безубыточности через 180 дней (River):',
+                formula: 'Формула: Текущий курс RiverPts / 0.03',
+                breakEvenExplanation: 'Когда цена River достигнет этого значения, вы сможете вернуть свой капитал через 180 дней'
+            },
+            de: {
+                mainTitle: 'River Profit Rechner',
+                subtitle: 'Berechne genau deine River und RiverPts Investitionsgewinne',
+                invitationLinkText: 'Nutze meinen Empfehlungslink',
+                twitterLinkText: 'Folge meinem Twitter',
+                riverTitle: 'Aktueller River Preis:',
+                riverptsTitle: 'Aktueller RiverPts Preis:',
+                countdownTitle: 'Countdown zur nächsten Aktualisierung:',
+                riverChartTitle: 'River Preis Kurve',
+                riverptsChartTitle: 'RiverPts Preis Kurve',
+                calculatorTitle: 'Rechner',
+                riverptsNumLabel: 'Anzahl RiverPts:',
+                predictedPriceLabel: 'Vorhergesehener zukünftiger River Preis:',
+                stakingDaysLabel: 'Staking Tage:',
+                calculateBtn: 'Berechnen',
+                principalLabel: 'Hauptkapital (RiverPts Kosten):',
+                principalExplanation: 'Anzahl RiverPts × Aktueller RiverPts Preis',
+                predictedResult: 'Wert basierend auf vorhergesehenem Preis: ',
+                predictedExplanation: 'Anzahl RiverPts × Wechselkurs × Vorhergesehener River Preis',
+                currentNetBenefit: 'Nettogewinn basierend auf aktuellem Preis: ',
+                currentNetExplanation: '(Anzahl RiverPts × Wechselkurs × Aktueller River Preis) - Hauptkapital',
+                yieldRate: 'Ertrag rate: ',
+                yieldExplanation: 'Nettogewinn ÷ Hauptkapital × 100%',
+                currentTableTitle: 'Ertragstabelle basierend auf aktuellem River Preis',
+                contractsTitle: 'Vertragslinks',
+                riverContractText: 'River Vertrag:',
+                riverptsContractText: 'RiverPts Vertrag:',
+                impliedPriceHeader: 'Implizierter RiverPts Preis',
+                netBenefitHeader: 'Nettogewinn (1 RiverPts)',
+                yieldHeader: 'Ertrag rate',
+                daysHeader: 'Tage (Datum)',
+                rateHeader: 'Wechselkurs',
+                calculationResult: 'Berechnungsergebnis',
+                breakEvenPrice180Days: 'Gleichgewichtspreis nach 180 Tagen (River):',
+                formula: 'Formel: Aktueller RiverPts Preis / 0.03',
+                breakEvenExplanation: 'Wenn der River Preis diesen Wert erreicht, kannst du deine Investition nach 180 Tagen wiedererlangen'
+            },
+            it: {
+                mainTitle: 'Calcolatore Profitti River',
+                subtitle: 'Calcola con precisione i profitti delle tue investizioni in River e RiverPts',
+                invitationLinkText: 'Usa il mio link di riferimento',
+                twitterLinkText: 'Segui il mio Twitter',
+                riverTitle: 'Prezzo corrente di River:',
+                riverptsTitle: 'Prezzo corrente di RiverPts:',
+                countdownTitle: 'Countdown alla prossima aggiornamento:',
+                riverChartTitle: 'Curva dei prezzi di River',
+                riverptsChartTitle: 'Curva dei prezzi di RiverPts',
+                calculatorTitle: 'Calcolatore',
+                riverptsNumLabel: 'Numero di RiverPts:',
+                predictedPriceLabel: 'Prezzo previsto di River nel futuro:',
+                stakingDaysLabel: 'Giorni di staking:',
+                calculateBtn: 'Calcola',
+                principalLabel: 'Capitale iniziale (costo RiverPts):',
+                principalExplanation: 'Numero di RiverPts × Prezzo corrente di RiverPts',
+                predictedResult: 'Valore basato sul prezzo previsto: ',
+                predictedExplanation: 'Numero di RiverPts × Tasso di cambio × Prezzo previsto di River',
+                currentNetBenefit: 'Utile netto basato sul prezzo corrente: ',
+                currentNetExplanation: '(Numero di RiverPts × Tasso di cambio × Prezzo corrente di River) - Capitale iniziale',
+                yieldRate: 'Tasso di rendimento: ',
+                yieldExplanation: 'Utile netto ÷ Capitale iniziale × 100%',
+                currentTableTitle: 'Tabella di rendimento basata sul prezzo corrente di River',
+                contractsTitle: 'Collegamenti contrattuali',
+                riverContractText: 'Contratto di River:',
+                riverptsContractText: 'Contratto di RiverPts:',
+                impliedPriceHeader: 'Prezzo implicito di RiverPts',
+                netBenefitHeader: 'Utile netto (1 RiverPts)',
+                yieldHeader: 'Tasso di rendimento',
+                daysHeader: 'Giorni (Data)',
+                rateHeader: 'Tasso di cambio',
+                calculationResult: 'Risultato del calcolo',
+                breakEvenPrice180Days: 'Prezzo di pareggio dopo 180 giorni (River):',
+                formula: 'Formula: Prezzo corrente di RiverPts / 0.03',
+                breakEvenExplanation: 'Quando il prezzo di River raggiungerà questo valore, potrai recuperare il tuo investimento dopo 180 giorni'
+            },
+            vi: {
+                mainTitle: 'Máy tính lợi nhuận River',
+                subtitle: 'Tính toán lợi nhuận đầu tư River và RiverPts một cách chính xác',
+                invitationLinkText: 'Sử dụng liên kết giới thiệu của tôi',
+                twitterLinkText: 'Theo dõi Twitter của tôi',
+                riverTitle: 'Giá hiện tại của River:',
+                riverptsTitle: 'Giá hiện tại của RiverPts:',
+                countdownTitle: 'Đếm ngược đến lần cập nhật tiếp theo:',
+                riverChartTitle: 'Đường cong giá River',
+                riverptsChartTitle: 'Đường cong giá RiverPts',
+                calculatorTitle: 'Máy tính',
+                riverptsNumLabel: 'Số lượng RiverPts:',
+                predictedPriceLabel: 'Dự đoán giá River trong tương lai:',
+                stakingDaysLabel: 'Số ngày staking:',
+                calculateBtn: 'Tính toán',
+                principalLabel: 'Tiền gốc (chi phí RiverPts):',
+                principalExplanation: 'Số lượng RiverPts × Giá hiện tại của RiverPts',
+                predictedResult: 'Giá trị dựa trên giá dự đoán: ',
+                predictedExplanation: 'Số lượng RiverPts × Tỷ lệ trao đổi × Giá dự đoán của River',
+                currentNetBenefit: 'Lợi nhuận ròng dựa trên giá hiện tại: ',
+                currentNetExplanation: '(Số lượng RiverPts × Tỷ lệ trao đổi × Giá hiện tại của River) - Tiền gốc',
+                yieldRate: 'Tỷ lệ lợi nhuận: ',
+                yieldExplanation: 'Lợi nhuận ròng ÷ Tiền gốc × 100%',
+                currentTableTitle: 'Bảng lợi nhuận dựa trên giá hiện tại của River',
+                contractsTitle: 'Liên kết hợp đồng',
+                riverContractText: 'Hợp đồng River:',
+                riverptsContractText: 'Hợp đồng RiverPts:',
+                impliedPriceHeader: 'Giá ngầm của RiverPts',
+                netBenefitHeader: 'Lợi nhuận ròng (1 RiverPts)',
+                yieldHeader: 'Tỷ lệ lợi nhuận',
+                daysHeader: 'Số ngày (Ngày)',
+                rateHeader: 'Tỷ lệ trao đổi',
+                calculationResult: 'Kết quả tính toán',
+                breakEvenPrice180Days: 'Giá hòa vốn sau 180 ngày (River):',
+                formula: 'Công thức: Giá hiện tại của RiverPts / 0.03',
+                breakEvenExplanation: 'Khi giá River đạt giá trị này, bạn có thể đổi lại để thu hồi vốn sau 180 ngày'
+            }
+        };
+
+        let currentRiverPrice = 0;
+        let currentRiverPtsPrice = 0;
+        let countdown = 60;
+        let interval;
+
+        async function fetchPrices() {
+            // Fetch River price from GeckoTerminal API
+            try {
+                const riverRes = await fetch('https://api.geckoterminal.com/api/v2/networks/bsc/pools/0x7d6f2c4fb78b44527efec5bd5f39d85b04c1c5a2');
+                const riverData = await riverRes.json();
+                currentRiverPrice = parseFloat(riverData.data.attributes.base_token_price_usd);
+                document.getElementById('river-price').textContent = `$${currentRiverPrice.toFixed(4)}`;
+            } catch (e) {
+                document.getElementById('river-price').textContent = '无法加载';
+            }
+
+            // Fetch RiverPts price from GeckoTerminal API
+            try {
+                const riverPtsRes = await fetch('https://api.geckoterminal.com/api/v2/networks/bsc/pools/0xe1ae40a55fff9481381757e2c78478f6e43e73e4');
+                const riverPtsData = await riverPtsRes.json();
+                currentRiverPtsPrice = parseFloat(riverPtsData.data.attributes.base_token_price_usd);
+                document.getElementById('riverpts-price').textContent = `$${currentRiverPtsPrice.toFixed(4)}`;
+            } catch (e) {
+                document.getElementById('riverpts-price').textContent = '无法加载';
+            }
+
+            updateTable();
+        }
+
+        function startCountdown() {
+            clearInterval(interval);
+            countdown = 60;
+            interval = setInterval(() => {
+                countdown--;
+                document.getElementById('countdown').textContent = countdown;
+                if (countdown <= 0) {
+                    fetchPrices();
+                    countdown = 60;
+                }
+            }, 1000);
+        }
+
+        function getDateForDay(day) {
+            return currentDate.clone().add(day - currentDay, 'days').format('YYYY-MM-DD');
+        }
+
+        const availableDays = [25, 45, 65, 85, 105, 125, 145, 165, 180];
+
+        function populateDays() {
+            const select = document.getElementById('staking-days');
+            select.innerHTML = '';
+            const lang = document.getElementById('language').value;
+            const t = texts[lang];
+            availableDays.forEach(day => {
+                const option = document.createElement('option');
+                option.value = day;
+                let dayText = '';
+                if (lang === 'en') dayText = 'days';
+                else if (lang === 'ja') dayText = '日';
+                else if (lang === 'ko') dayText = '일';
+                else if (lang === 'es') dayText = 'días';
+                else if (lang === 'th') dayText = 'วัน';
+                else if (lang === 'fr') dayText = 'jours';
+                else if (lang === 'ar') dayText = 'أيام';
+                else if (lang === 'pt') dayText = 'dias';
+                else if (lang === 'ru') dayText = 'дней';
+                else if (lang === 'de') dayText = 'Tage';
+                else if (lang === 'it') dayText = 'giorni';
+                else if (lang === 'vi') dayText = 'ngày';
+                else dayText = '天'; // 默认中文
+                
+                option.textContent = `${day} ${dayText} (${getDateForDay(day)})`;
+                select.appendChild(option);
+            });
+        }
+
+        function updateTable() {
+            const tbody = document.getElementById('yield-table').querySelector('tbody');
+            const thead = document.getElementById('yield-table').querySelector('thead tr');
+            const lang = document.getElementById('language').value;
+            const t = texts[lang];
+            
+            // Update table headers
+            document.getElementById('days-header').textContent = t.daysHeader;
+            document.getElementById('rate-header').textContent = t.rateHeader;
+            document.getElementById('implied-price-header').textContent = t.impliedPriceHeader;
+            document.getElementById('net-benefit-header').textContent = t.netBenefitHeader;
+            document.getElementById('yield-header').textContent = t.yieldHeader;
+            
+            tbody.innerHTML = '';
+            availableDays.forEach(day => {
+                const rate = rates[day];
+                const impliedPrice = rate * currentRiverPrice;
+                const netBenefit = impliedPrice - currentRiverPtsPrice;
+                const yieldRate = currentRiverPtsPrice > 0 ? (netBenefit / currentRiverPtsPrice * 100) : 0;
+                const row = document.createElement('tr');
+                
+                // 添加收益率为正收益添加高亮样式
+                const netBenefitClass = netBenefit > 0 ? 'text-green-400' : 'text-red-400';
+                const yieldClass = yieldRate > 0 ? 'text-green-400' : 'text-red-400';
+                
+                row.innerHTML = `
+                    <td>${day} (${getDateForDay(day)})</td>
+                    <td>${rate.toFixed(6)}</td>
+                    <td>$${impliedPrice.toFixed(4)}</td>
+                    <td class="${netBenefitClass}">$${netBenefit.toFixed(4)}</td>
+                    <td class="${yieldClass}">${yieldRate.toFixed(2)}%</td>
+                `;
+                tbody.appendChild(row);
+            });
+        }
+
+        function calculate() {
+            const num = parseFloat(document.getElementById('riverpts-num').value);
+            const predicted = parseFloat(document.getElementById('predicted-price').value);
+            const day = parseInt(document.getElementById('staking-days').value);
+            const rate = rates[day];
+            const predictedValue = num * rate * predicted;
+            const currentGross = num * rate * currentRiverPrice;
+            const currentNet = currentGross - num * currentRiverPtsPrice;
+            const yieldRate = currentRiverPtsPrice > 0 ? (currentNet / (num * currentRiverPtsPrice) * 100) : 0;
+            const lang = document.getElementById('language').value;
+            const t = texts[lang];
+            
+            // 计算本金
+            const principal = num * currentRiverPtsPrice;
+            
+            // 计算180天后保本价格
+            const breakEvenPrice180Days = currentRiverPtsPrice / 0.03;
+            
+            // 为正收益添加颜色样式
+            const currentNetClass = currentNet > 0 ? 'text-green-400' : 'text-red-400';
+            const yieldClass = yieldRate > 0 ? 'text-green-400' : 'text-red-400';
+            
+            document.getElementById('result').innerHTML = `
+                <div class="bg-gradient-to-br from-primary-light to-secondary rounded-lg p-6 border border-accent/30 shadow-lg">
+                    <div class="text-xl font-bold mb-4 glow-text-cyan text-center">${t.calculationResult}</div>
+                    
+                    <div class="result-item">
+                        <div class="result-title">
+                            <div class="text-gray-300">${t.principalLabel}</div>
+                            <div class="explanation-text">${t.principalExplanation}</div>
+                        </div>
+                        <div class="text-2xl font-bold">$${principal.toFixed(4)}</div>
+                    </div>
+                    
+                    <div class="result-item">
+                        <div class="result-title">
+                            <div class="text-gray-300">${t.predictedResult}</div>
+                            <div class="explanation-text">${t.predictedExplanation}</div>
+                        </div>
+                        <div class="text-2xl font-bold">$${predictedValue.toFixed(4)}</div>
+                    </div>
+                    
+                    <div class="result-item">
+                        <div class="result-title">
+                            <div class="text-gray-300">${t.currentNetBenefit}</div>
+                            <div class="explanation-text">${t.currentNetExplanation}</div>
+                        </div>
+                        <div class="text-2xl font-bold ${currentNetClass}">$${currentNet.toFixed(4)}</div>
+                    </div>
+                    
+                    <div class="result-item">
+                        <div class="result-title">
+                            <div class="text-gray-300">${t.yieldRate}</div>
+                            <div class="explanation-text">${t.yieldExplanation}</div>
+                        </div>
+                        <div class="text-2xl font-bold ${yieldClass}">${yieldRate.toFixed(2)}%</div>
+                    </div>
+                    
+                    <div class="mt-6 pt-4 border-t border-gray-700">
+                        <div class="result-title">
+                            <div class="text-gray-300">${t.breakEvenPrice180Days}</div>
+                            <div class="explanation-text">${t.breakEvenExplanation}</div>
+                        </div>
+                        <div class="text-2xl font-bold glow-text">$${breakEvenPrice180Days.toFixed(4)}</div>
+                        <div class="text-xs text-gray-400 mt-1">${t.formula}</div>
+                    </div>
+                </div>
+            `;
+        }
+
+        function updateLanguage(lang) {
+            const t = texts[lang];
+            document.getElementById('main-title').textContent = t.mainTitle;
+            document.getElementById('subtitle').textContent = t.subtitle;
+            document.getElementById('invitation-link-text').textContent = t.invitationLinkText;
+            document.getElementById('twitter-link-text').textContent = t.twitterLinkText;
+            document.getElementById('river-title').textContent = t.riverTitle;
+            document.getElementById('riverpts-title').textContent = t.riverptsTitle;
+            document.getElementById('countdown-title').textContent = t.countdownTitle;
+            document.getElementById('river-chart-title').textContent = t.riverChartTitle;
+            document.getElementById('riverpts-chart-title').textContent = t.riverptsChartTitle;
+            document.getElementById('calculator-title').textContent = t.calculatorTitle;
+            document.getElementById('riverpts-num-label').textContent = t.riverptsNumLabel;
+            document.getElementById('predicted-price-label').textContent = t.predictedPriceLabel;
+            document.getElementById('staking-days-label').textContent = t.stakingDaysLabel;
+            document.getElementById('calculate-btn').textContent = t.calculateBtn;
+            document.getElementById('current-table-title').textContent = t.currentTableTitle;
+            document.getElementById('contracts-title').textContent = t.contractsTitle;
+            document.getElementById('river-contract-text').textContent = t.riverContractText;
+            document.getElementById('riverpts-contract-text').textContent = t.riverptsContractText;
+            
+            populateDays(); // Update days options
+            calculate(); // Update result text
+            updateTable(); // Update table headers
+        }
+
+        document.getElementById('language').addEventListener('change', (e) => updateLanguage(e.target.value));
+        document.getElementById('calculate-btn').addEventListener('click', calculate);
+
+        populateDays();
+        fetchPrices();
+        startCountdown();
+        updateLanguage('zh');
+    </script>
+</body>
+</html>
